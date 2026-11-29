@@ -1,3 +1,4 @@
+import { recordSecurityEvent } from "@/lib/security-events";
 import { cookies } from "next/headers";
 import { createHash, randomBytes } from "node:crypto";
 import { adminService } from "@/lib/admin-service";
@@ -24,8 +25,9 @@ export async function currentDevice(userId: string) {
 export async function requestDevice(userId: string) {
   const hash = await deviceHash(true);
   const db = adminService();
-  const { error } = await db.from("security_devices").upsert({ user_id: userId, environment: scope(), token_hash: hash }, { onConflict: "user_id,environment,token_hash", ignoreDuplicates: true });
+  const { data, error } = await db.from("security_devices").upsert({ user_id: userId, environment: scope(), token_hash: hash }, { onConflict: "user_id,environment,token_hash", ignoreDuplicates: true }).select("id");
   if (error) throw error;
+  if (data?.length) await recordSecurityEvent({ type: "device_requested", actorUserId: userId, details: { deviceId: data[0].id } });
   return currentDevice(userId);
 }
 export const deviceEnvironment = scope;

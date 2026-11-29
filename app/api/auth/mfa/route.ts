@@ -45,7 +45,10 @@ export async function POST(req: NextRequest) {
     const { data: challenge, error: challengeError } = await actor.supabase.auth.mfa.challenge({ factorId });
     if (challengeError || !challenge) return reply({ error: "Verification impossible" }, 400);
     const { error } = await actor.supabase.auth.mfa.verify({ factorId, challengeId: challenge.id, code });
-    if (error) return reply({ error: "Code incorrect ou expire" }, 401);
+    if (error) {
+      await recordSecurityEvent({ type: "mfa_failed", actorUserId: actor.userId });
+      return reply({ error: "Code incorrect ou expire" }, 401);
+    }
     await recordSecurityEvent({ type: "mfa_verified", actorUserId: actor.userId });
     return reply({ ok: true, deviceRequired: process.env.REQUIRE_DEVICE_APPROVAL === "true", role: actor.role });
   }

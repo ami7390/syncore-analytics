@@ -1,0 +1,7 @@
+# Lot C — alertes de sécurité
+1. Exécuter security_alerts.sql dans la base de test Supabase après revue.
+2. Copier les fichiers, lancer npx tsc --noEmit puis npm run build.
+3. Configurer uniquement Preview : SECURITY_ALERTS_ENABLED=true, TELEGRAM_BOT_TOKEN (bot existant ou dédié), SECURITY_TELEGRAM_CHAT_ID (chat privé du propriétaire), RESEND_API_KEY, SECURITY_EMAIL_FROM (expéditeur autorisé par Resend), SECURITY_EMAIL_TO (adresse du propriétaire). Ne jamais committer les secrets. Garder MFA et approbation actifs.
+4. Déployer la branche, utiliser un navigateur privé, valider MFA et demander une autorisation. Vérifier les deux notifications et le journal. Tester un code MFA incorrect puis une décision depuis le navigateur principal. Ne jamais révoquer le navigateur principal.
+5. Les alertes sont limitées à une par minute par acteur, type, canal et environnement. Des décisions rapprochées peuvent donc être journalisées sans notification. Les échecs de livraison sont consignés dans les logs serveur, sans relance automatique. Les appels sont parallèles avec timeout de 5 secondes. Les alertes ne modifient pas les décisions d'accès. Les codes invalides au niveau du format ou les challenges indisponibles ne déclenchent pas mfa_failed.
+6. Les alertes sont désactivées par défaut. Pour désactiver les envois, mettre SECURITY_ALERTS_ENABLED=false et redéployer. Aucun changement de design. Resend est un nouveau fournisseur à configurer. Aucun test réel de livraison ni compilation complète n'a été réalisé lors de la préparation.

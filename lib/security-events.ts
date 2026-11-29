@@ -1,7 +1,11 @@
 import { adminService } from "@/lib/admin-service";
 
+import { sendSecurityAlert } from "@/lib/security-alerts";
+
 export type SecurityEventType =
   | "mfa_verified"
+  | "mfa_failed"
+  | "device_requested"
   | "user_created"
   | "user_updated"
   | "device_decision";
@@ -24,4 +28,5 @@ export async function recordSecurityEvent(event: {
   } catch {
     console.error("[Security events] Unavailable");
   }
+  try { await sendSecurityAlert(event); } catch { console.error("[Security alerts] Unavailable"); }
 }
