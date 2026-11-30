@@ -1,4 +1,5 @@
 "use client";
+import { sensitiveFetch } from "@/lib/step-up-client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 type Role = "owner" | "admin" | "director";
@@ -14,7 +15,7 @@ export default function UserManager({ initialUsers }: { initialUsers: Member[] }
   async function create(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setMessage("");
     try {
-      const res = await fetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, role }) });
+      const res = await sensitiveFetch("/api/admin/users", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password, role }) });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Création impossible");
       setUsers(prev => [json.user, ...prev]); setEmail(""); setPassword(""); setMessage("Compte créé avec succès."); router.refresh();
@@ -24,7 +25,7 @@ export default function UserManager({ initialUsers }: { initialUsers: Member[] }
   async function update(user: Member, change: Partial<Member>) {
     setBusy(true); setMessage("");
     try {
-      const res = await fetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user.user_id, role: change.role ?? user.role, active: change.active ?? user.active }) });
+      const res = await sensitiveFetch("/api/admin/users", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ userId: user.user_id, role: change.role ?? user.role, active: change.active ?? user.active }) });
       const json = await res.json(); if (!res.ok) throw new Error(json.error || "Modification impossible");
       setUsers(prev => prev.map(u => u.user_id === user.user_id ? { ...u, ...change } : u)); setMessage("Accès mis à jour.");
     } catch (e) { setMessage(e instanceof Error ? e.message : "Erreur inattendue"); }

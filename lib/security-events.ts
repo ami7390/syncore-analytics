@@ -3,6 +3,8 @@ import { adminService } from "@/lib/admin-service";
 import { sendSecurityAlert } from "@/lib/security-alerts";
 
 export type SecurityEventType =
+  | "step_up_verified"
+  | "step_up_failed"
   | "mfa_verified"
   | "mfa_failed"
   | "device_requested"

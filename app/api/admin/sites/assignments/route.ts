@@ -1,3 +1,4 @@
+import { guardStepUp } from "@/lib/step-up";
 import { NextRequest, NextResponse } from "next/server";
 import { getAccess } from "@/lib/access";
 import { adminService } from "@/lib/admin-service";
@@ -6,6 +7,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export async function PUT(req: NextRequest) {
  const actor = await getAccess();
  if (actor?.role !== "owner") return NextResponse.json({ error: "Accès réservé à l'Admin principal" }, { status: 403 });
+ const stepUp = await guardStepUp(req, actor.user.id); if (stepUp) return stepUp;
  let input: unknown;
  try { input = await req.json(); } catch { return NextResponse.json({ error: "JSON invalide" }, { status: 400 }); }
  if (!input || typeof input !== "object") return NextResponse.json({ error: "Données invalides" }, { status: 400 });

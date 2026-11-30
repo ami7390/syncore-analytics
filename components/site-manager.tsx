@@ -1,4 +1,5 @@
 "use client";
+import { sensitiveFetch } from "@/lib/step-up-client";
 import { useCallback, useEffect, useState } from "react";
 type Role = "owner" | "admin" | "director";
 type Site = { id: string; name: string; url: string; description: string; active: boolean; assigned_user_ids: string[] };
@@ -16,17 +17,17 @@ export default function SiteManager({ role }: { role: Role }) {
  useEffect(() => { void load(); }, [load]);
  async function create(e: React.FormEvent<HTMLFormElement>) {
   e.preventDefault(); setBusy(true); setMessage("");
-  try { const res = await fetch("/api/admin/sites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, url, description }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); setName(""); setUrl(""); setDescription(""); setMessage("Site ajouté."); await load(); }
+  try { const res = await sensitiveFetch("/api/admin/sites", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, url, description }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); setName(""); setUrl(""); setDescription(""); setMessage("Site ajouté."); await load(); }
   catch (e) { setMessage(e instanceof Error ? e.message : "Erreur"); } finally { setBusy(false); }
  }
  async function update(site: Site, changes: object) {
   setBusy(true); setMessage("");
-  try { const res = await fetch("/api/admin/sites", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: site.id, ...changes }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); setMessage("Site mis à jour."); await load(); }
+  try { const res = await sensitiveFetch("/api/admin/sites", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: site.id, ...changes }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); setMessage("Site mis à jour."); await load(); }
   catch (e) { setMessage(e instanceof Error ? e.message : "Erreur"); } finally { setBusy(false); }
  }
  async function assign(site: Site, userIds: string[]) {
   setBusy(true); setMessage("");
-  try { const res = await fetch("/api/admin/sites/assignments", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ siteId: site.id, userIds }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); setMessage("Attributions enregistrées."); await load(); }
+  try { const res = await sensitiveFetch("/api/admin/sites/assignments", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ siteId: site.id, userIds }) }); const data = await res.json(); if (!res.ok) throw new Error(data.error); setMessage("Attributions enregistrées."); await load(); }
   catch (e) { setMessage(e instanceof Error ? e.message : "Erreur"); } finally { setBusy(false); }
  }
  return <div style={{ display: "grid", gap: 22 }}>

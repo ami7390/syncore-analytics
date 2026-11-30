@@ -1,3 +1,4 @@
+import { guardStepUp } from "@/lib/step-up";
 import { NextRequest, NextResponse } from "next/server";
 import { getAccess } from "@/lib/access";
 import { adminService } from "@/lib/admin-service";
@@ -8,6 +9,7 @@ async function authorized() { const a = await getAccess(); return a?.role === "o
 export async function POST(req: NextRequest) {
   const actor = await authorized();
   if (!actor) return NextResponse.json({ error: "Accès refusé" }, { status: 403, headers: noStore });
+ const stepUp = await guardStepUp(req, actor.user.id); if (stepUp) return stepUp;
   let input: unknown;
   try { input = await req.json(); } catch { return NextResponse.json({ error: "JSON invalide" }, { status: 400 }); }
   if (!input || typeof input !== "object") return NextResponse.json({ error: "Données invalides" }, { status: 400 });
@@ -32,6 +34,7 @@ export async function POST(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   const actor = await authorized();
   if (!actor) return NextResponse.json({ error: "Accès refusé" }, { status: 403, headers: noStore });
+ const stepUp = await guardStepUp(req, actor.user.id); if (stepUp) return stepUp;
   let input: unknown;
   try { input = await req.json(); } catch { return NextResponse.json({ error: "JSON invalide" }, { status: 400 }); }
   if (!input || typeof input !== "object") return NextResponse.json({ error: "Données invalides" }, { status: 400 });

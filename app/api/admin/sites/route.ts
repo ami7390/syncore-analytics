@@ -1,3 +1,4 @@
+import { guardStepUp } from "@/lib/step-up";
 import { NextRequest, NextResponse } from "next/server";
 import { getAccess } from "@/lib/access";
 import { adminService } from "@/lib/admin-service";
@@ -43,6 +44,7 @@ export async function GET() {
 }
 export async function POST(req: NextRequest) {
  const actor = await getAccess(); if (actor?.role !== "owner") return reply({ error: "Accès réservé à l'Admin principal" }, 403);
+ const stepUp = await guardStepUp(req, actor.user.id); if (stepUp) return stepUp;
  const body = await bodyOf(req); const url = validUrl(body?.url);
  const name = typeof body?.name === "string" ? body.name.trim() : "";
  const description = typeof body?.description === "string" ? body.description.trim() : "";
@@ -53,6 +55,7 @@ export async function POST(req: NextRequest) {
 }
 export async function PATCH(req: NextRequest) {
  const actor = await getAccess(); if (!actor || actor.role === "director") return reply({ error: "Accès refusé" }, 403);
+ const stepUp = await guardStepUp(req, actor.user.id); if (stepUp) return stepUp;
  const body = await bodyOf(req); const id = body?.id;
  if (typeof id !== "string" || !uuid.test(id)) return reply({ error: "Identifiant invalide" }, 400);
  const db = adminService();

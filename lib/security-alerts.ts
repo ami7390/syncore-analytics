@@ -3,7 +3,7 @@ import type { SecurityEventType } from "@/lib/security-events";
 
 type Event = { type: SecurityEventType; actorUserId: string; subjectUserId?: string; details?: Record<string, string | boolean> };
 const labels: Partial<Record<SecurityEventType, string>> = {
-  mfa_failed: "Echec de validation MFA", device_requested: "Nouvelle demande de navigateur",
+  step_up_failed: "Echec de verification renforcee", mfa_failed: "Echec de validation MFA", device_requested: "Nouvelle demande de navigateur",
   device_decision: "Decision sur un navigateur", user_created: "Creation d'un utilisateur", user_updated: "Modification des permissions ou du compte",
 };
 async function post(url: string, body: object, headers: Record<string,string> = {}) {
