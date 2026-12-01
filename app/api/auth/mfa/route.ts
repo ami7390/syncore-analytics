@@ -1,3 +1,4 @@
+import { guardAuthAttempt } from "@/lib/auth-rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { recordSecurityEvent } from "@/lib/security-events";
@@ -32,6 +33,8 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { return reply({ error: "Requete invalide" }, 400); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return reply({ error: "Requete invalide" }, 400);
   if (body.action === "enroll") {
+    const blocked = await guardAuthAttempt(req, "enroll", actor.userId, actor.userId);
+    if (blocked) return blocked;
     const { data: factors } = await actor.supabase.auth.mfa.listFactors();
     if ((factors?.totp ?? []).some(f => f.status === "verified")) return reply({ error: "Facteur deja configure" }, 409);
     const { data, error } = await actor.supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "Syncore Analytics" });
@@ -42,6 +45,8 @@ export async function POST(req: NextRequest) {
     const factorId = body.factorId;
     const code = body.code;
     if (typeof factorId !== "string" || !/^[a-zA-Z0-9-]{10,100}$/.test(factorId) || typeof code !== "string" || !/^\d{6}$/.test(code)) return reply({ error: "Code invalide" }, 400);
+    const blocked = await guardAuthAttempt(req, "mfa", actor.userId, actor.userId);
+    if (blocked) return blocked;
     const { data: challenge, error: challengeError } = await actor.supabase.auth.mfa.challenge({ factorId });
     if (challengeError || !challenge) return reply({ error: "Verification impossible" }, 400);
     const { error } = await actor.supabase.auth.mfa.verify({ factorId, challengeId: challenge.id, code });

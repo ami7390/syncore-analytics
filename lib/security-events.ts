@@ -3,6 +3,7 @@ import { adminService } from "@/lib/admin-service";
 import { sendSecurityAlert } from "@/lib/security-alerts";
 
 export type SecurityEventType =
+  | "auth_rate_limited"
   | "step_up_verified"
   | "step_up_failed"
   | "mfa_verified"
@@ -15,7 +16,7 @@ export type SecurityEventType =
 // Server-side only. Never include passwords, MFA codes, secrets or tokens.
 export async function recordSecurityEvent(event: {
   type: SecurityEventType;
-  actorUserId: string;
+  actorUserId: string | null;
   subjectUserId?: string;
   details?: Record<string, string | boolean>;
 }) {

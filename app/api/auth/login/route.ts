@@ -1,3 +1,4 @@
+import { guardAuthAttempt } from "@/lib/auth-rate-limit";
 import type { CookieOptions } from "@supabase/ssr";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
@@ -13,6 +14,8 @@ export async function POST(request: NextRequest) {
   if (typeof email !== "string" || typeof password !== "string" || email.length > 254 || password.length > 1024) {
     return NextResponse.json({ error: "Identifiants invalides." }, { status: 400 });
   }
+  const blocked = await guardAuthAttempt(request, "login", email.trim().toLowerCase());
+  if (blocked) return blocked;
   const { url, key } = supabasePublicConfig();
   const response = NextResponse.json({ ok: true, role: "admin" }, { headers: { "Cache-Control": "no-store" } });
   const supabase = createServerClient(url, key, {

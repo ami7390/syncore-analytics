@@ -1,0 +1,8 @@
+# Lot E - Preview
+1. Executer security_auth_rate_limit.sql dans Supabase SQL Editor.
+2. Configurer AUTH_RATE_LIMIT_SECRET (32 octets aleatoires en hex, ne pas partager), puis REQUIRE_AUTH_RATE_LIMIT=true en Preview seulement. Redeployer.
+3. Tester sur comptes de test: cinq requetes valides de forme par categorie dans une fenetre de 15 minutes, sixieme refusee avec HTTP 429 et Retry-After. Les succes comptent aussi. IP: 30 par categorie. En local, compteur identite uniquement. Verifier les alertes et les lignes auth_rate_limited dans security_events.
+4. Apres expiration, verifier connexion, MFA et Step-up. Tester les trois roles. Ne pas fusionner avant validation.
+5. Retour arriere: REQUIRE_AUTH_RATE_LIMIT=false puis redeployer. Ne pas supprimer les tables partagees.
+
+Compteurs atomiques avant Auth, fenetre fixe par premiere tentative, pas de prolongation par les refus. Les compteurs ne sont pas remis a zero apres succes. Le blocage par compte peut etre abuse pour provoquer un deni de service; a evaluer avant production. Pas de temporisation progressive dans cette version. Les routes Supabase Auth directes ne sont pas couvertes par ce middleware applicatif: conserver les limites natives et verifier leur configuration. Les adresses et identifiants sont HMAC, aucun mot de passe ou code stocke. Les refus sont journalises; les alertes utilisent le throttle existant. Prevoir une purge periodique des compteurs expires (service role uniquement). Les alertes de login sans utilisateur connu sont groupees sous un identifiant technique, sans attribution a un compte. Si la base est indisponible, les routes protegees renvoient 503. Aucun changement d'interface.

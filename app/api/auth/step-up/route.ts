@@ -1,3 +1,4 @@
+import { guardAuthAttempt } from "@/lib/auth-rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { getAccess } from "@/lib/access";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -12,6 +13,8 @@ export async function POST(req: NextRequest) {
     if (!actor || actor.role === "director" || !await binding(actor.user.id)) return reply({ error: "Acces refuse" }, 403);
     const body = await req.json();
     if (typeof body?.code !== "string" || !/^\d{6}$/.test(body.code) || typeof body?.factorId !== "string") return reply({ error: "Code invalide" }, 400);
+    const blocked = await guardAuthAttempt(req, "step_up", actor.user.id, actor.user.id);
+    if (blocked) return blocked;
     const supabase = await supabaseServer();
     const { data: factors, error: listError } = await supabase.auth.mfa.listFactors();
     if (listError || !factors?.totp.some(f => f.id === body.factorId && f.status === "verified")) return reply({ error: "Facteur indisponible" }, 400);
