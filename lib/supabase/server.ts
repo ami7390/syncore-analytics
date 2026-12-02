@@ -1,3 +1,4 @@
+import { authCookieOptions } from "@/lib/session-config";
 import type { CookieOptions } from "@supabase/ssr";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
@@ -7,6 +8,7 @@ export async function supabaseServer() {
   const cookieStore = await cookies();
   const { url, key } = supabasePublicConfig();
   return createServerClient(url, key, {
+    cookieOptions: authCookieOptions(),
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll(items: { name: string; value: string; options?: CookieOptions }[]) {

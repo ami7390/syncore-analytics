@@ -1,83 +1,79 @@
 import { currentDevice, devicesRequired } from "@/lib/devices";
-
+import { sessionsRequired } from "@/lib/session-config";
+import { checkSession, verifiedSession } from "@/lib/sessions";
 import { redirect } from "next/navigation";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export type Role = "owner" | "admin" | "director";
 
-export async function getIdentity() {
+async function getMembership() {
   const supabase = await supabaseServer();
-
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user) {
-    console.error("[Syncore Auth] Session invalide", {
-      reason: authError?.message ?? "Utilisateur introuvable",
-    });
-    return null;
-  }
+  const identity = await verifiedSession(supabase);
+  if (!identity) return null;
 
   const { data, error } = await supabase
     .from("admin_users")
     .select("role, active")
-    .eq("user_id", user.id)
+    .eq("user_id", identity.user.id)
     .maybeSingle();
 
-  if (error) {
-    console.error("[Syncore Auth] Lecture du role impossible", {
-      code: error.code,
-      message: error.message,
-    });
+  if (error || !data?.active || !["owner", "admin", "director"].includes(data.role)) {
     return null;
   }
-
-  if (!data) {
-    console.error("[Syncore Auth] Aucun role associe");
-    return null;
-  }
-
-  if (
-    data.active !== true ||
-    !["owner", "admin", "director"].includes(data.role)
-  ) {
-    console.error("[Syncore Auth] Role ou statut invalide", {
-      role: data.role,
-      active: data.active,
-    });
-    return null;
-  }
-
-  // MFA is enabled only after the owner has enrolled and verified a factor.
-  // Set REQUIRE_MFA=true in Vercel only after testing the enrollment flow.
-  if ((process.env.REQUIRE_MFA === "true" || devicesRequired())) {
-    const { data: assurance, error: assuranceError } =
-      await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (assuranceError || assurance?.currentLevel !== "aal2") return null;
-  }
-
-  return {
-    user,
-    role: data.role as Role,
-  };
+  return { ...identity, supabase, role: data.role as Role };
 }
 
-export async function getAccess() {
-  const identity = await getIdentity();
-  if (!identity || !devicesRequired()) return identity;
-  try { return (await currentDevice(identity.user.id))?.status === "approved" ? identity : null; }
-  catch { return null; }
+// MFA onboarding can use a registered session before the browser is approved.
+export async function getMember() {
+  const member = await getMembership();
+  if (!member || !sessionsRequired()) return member;
+  try {
+    return member.authId && await checkSession(member.user.id, member.authId) ? member : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function getIdentity(touch = false) {
+  const member = await getMembership();
+  if (!member) return null;
+  const { user, role, supabase, authId, aal } = member;
+
+  if (process.env.REQUIRE_MFA === "true" || devicesRequired()) {
+    if (authId) {
+      if (aal !== "aal2") return null;
+    } else {
+      const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (error || data?.currentLevel !== "aal2") return null;
+    }
+  }
+
+  if (!authId) return { user, role, sessionId: null, deviceApproved: devicesRequired() ? null : true };
+  try {
+    const session = await checkSession(user.id, authId, touch);
+    return session ? { user, role, sessionId: session.id, deviceApproved: session.device_approved } : null;
+  } catch {
+    return null;
+  }
+}
+
+async function hasApprovedDevice(identity: NonNullable<Awaited<ReturnType<typeof getIdentity>>>) {
+  if (identity.deviceApproved !== null) return identity.deviceApproved;
+  try {
+    return (await currentDevice(identity.user.id))?.status === "approved";
+  } catch {
+    return false;
+  }
+}
+
+export async function getAccess(touch = false) {
+  const identity = await getIdentity(touch);
+  return identity && await hasApprovedDevice(identity) ? identity : null;
 }
 
 export async function requireAccess() {
-  const access = await getAccess();
-
-  if (!access) {
-    if (devicesRequired() && await getIdentity()) redirect("/appareil");
-    redirect("/non-autorise");
-  }
-
-  return access;
+  const identity = await getIdentity();
+  if (!identity) redirect(sessionsRequired() ? "/login" : "/non-autorise");
+  if (!await hasApprovedDevice(identity)) redirect("/appareil");
+  return identity;
 }

@@ -1,4 +1,6 @@
 import { guardAuthAttempt } from "@/lib/auth-rate-limit";
+import { startSession } from "@/lib/sessions";
+import { authCookieOptions, sessionsRequired } from "@/lib/session-config";
 import type { CookieOptions } from "@supabase/ssr";
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
@@ -6,6 +8,9 @@ import { supabasePublicConfig } from "@/lib/supabase/config";
 
 export const runtime = "nodejs";
 export async function POST(request: NextRequest) {
+  if (sessionsRequired() && request.headers.get("origin") !== request.nextUrl.origin) {
+    return NextResponse.json({ error: "Origine refusée." }, { status: 403 });
+  }
   let body: unknown;
   try { body = await request.json(); }
   catch { return NextResponse.json({ error: "Requête invalide." }, { status: 400 }); }
@@ -19,6 +24,7 @@ export async function POST(request: NextRequest) {
   const { url, key } = supabasePublicConfig();
   const response = NextResponse.json({ ok: true, role: "admin" }, { headers: { "Cache-Control": "no-store" } });
   const supabase = createServerClient(url, key, {
+    cookieOptions: authCookieOptions(),
     cookies: {
       getAll() { return request.cookies.getAll(); },
       setAll(items: { name: string; value: string; options?: CookieOptions }[]) {
@@ -38,6 +44,16 @@ export async function POST(request: NextRequest) {
   if (assuranceError) return NextResponse.json({ error: "Verification de securite indisponible." }, { status: 503 });
   const mfaRequired = (process.env.REQUIRE_MFA === "true" || process.env.REQUIRE_DEVICE_APPROVAL === "true");
   const needsMfa = mfaRequired && assurance?.currentLevel !== "aal2";
+  if (sessionsRequired()) {
+    try {
+      const started = signIn.session && await startSession(
+        signIn.user.id, signIn.session.access_token, request.headers.get("user-agent") ?? "",
+      );
+      if (!started) return NextResponse.json({ error: "Compte ou appareil non autorisé." }, { status: 403 });
+    } catch {
+      return NextResponse.json({ error: "Création de session indisponible." }, { status: 503 });
+    }
+  }
   // Preserve the session cookies already set on the response.
   const result = NextResponse.json({ ok: true, role: member.role, needsMfa }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.getAll().forEach(cookie => result.cookies.set(cookie));

@@ -3,6 +3,7 @@ import type { SecurityEventType } from "@/lib/security-events";
 
 type Event = { type: SecurityEventType; actorUserId: string | null; subjectUserId?: string; details?: Record<string, string | boolean> };
 const labels: Partial<Record<SecurityEventType, string>> = {
+  session_ended: "Révocation de sessions",
   auth_rate_limited: "Limite de tentatives atteinte",
   step_up_failed: "Echec de verification renforcee", mfa_failed: "Echec de validation MFA", device_requested: "Nouvelle demande de navigateur",
   device_decision: "Decision sur un navigateur", user_created: "Creation d'un utilisateur", user_updated: "Modification des permissions ou du compte",
@@ -17,7 +18,7 @@ export async function sendSecurityAlert(event: Event) {
   const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.SECURITY_TELEGRAM_CHAT_ID;
   const key = process.env.RESEND_API_KEY, from = process.env.SECURITY_EMAIL_FROM, to = process.env.SECURITY_EMAIL_TO;
   const channels = [ ...(token && chat ? ["telegram"] : []), ...(key && from && to ? ["email"] : []) ];
-  const message = ["Syncore Analytics - Alerte de securite", `Environnement : ${env}`, labels[event.type], `Date UTC : ${new Date().toISOString()}`, `Utilisateur : ${event.actorUserId}`, event.subjectUserId ? `Compte concerne : ${event.subjectUserId}` : "", event.details?.status ? `Decision : ${event.details.status}` : "", event.details?.deviceId ? `Demande : ${event.details.deviceId}` : "", "Consultez votre administration habituelle. Aucun code ni secret ne doit etre transmis."].filter(Boolean).join("\n");
+  const message = ["Syncore Analytics - Alerte de securite", `Environnement : ${env}`, labels[event.type], `Date UTC : ${new Date().toISOString()}`, `Utilisateur : ${event.actorUserId}`, event.subjectUserId ? `Compte concerne : ${event.subjectUserId}` : "", event.details?.status ? `Decision : ${event.details.status}` : "", event.details?.deviceId ? `Demande : ${event.details.deviceId}` : "", event.details?.reason === "global" ? "Toutes les sessions" : event.details?.reason === "remote" ? "Une session distante" : "", "Consultez votre administration habituelle. Aucun code ni secret ne doit etre transmis."].filter(Boolean).join("\n");
   await Promise.all(channels.map(async channel => {
     try {
       const { data, error } = await adminService().rpc("claim_security_alert", { p_environment: env, p_channel: channel, p_event: event.type, p_actor: event.actorUserId ?? "00000000-0000-0000-0000-000000000000" });

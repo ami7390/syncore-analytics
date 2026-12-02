@@ -11,7 +11,8 @@ export type SecurityEventType =
   | "device_requested"
   | "user_created"
   | "user_updated"
-  | "device_decision";
+  | "device_decision"
+  | "session_ended";
 
 // Server-side only. Never include passwords, MFA codes, secrets or tokens.
 export async function recordSecurityEvent(event: {
