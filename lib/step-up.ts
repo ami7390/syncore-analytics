@@ -28,8 +28,8 @@ export async function issueStepUp(userId: string) {
   (await cookies()).set(name, `${expires}.${signature(b + ":" + expires)}`, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "strict", path: "/", maxAge: 300 });
 }
 export async function guardStepUp(req: NextRequest, userId: string) {
-  if (!stepUpRequired()) return null;
   if (req.headers.get("origin") !== req.nextUrl.origin) return NextResponse.json({ error: "Origine refusee" }, { status: 403 });
+  if (!stepUpRequired()) return null;
   try {
     const b = await binding(userId);
     const raw = (await cookies()).get(name)?.value ?? "";

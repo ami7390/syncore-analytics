@@ -13,24 +13,12 @@ export async function PUT(req: NextRequest) {
  if (!input || typeof input !== "object") return NextResponse.json({ error: "Données invalides" }, { status: 400 });
  const { siteId, userIds } = input as { siteId?: unknown; userIds?: unknown };
  if (typeof siteId !== "string" || !uuid.test(siteId) || !Array.isArray(userIds) || userIds.length > 100 || userIds.some(x => typeof x !== "string" || !uuid.test(x))) return NextResponse.json({ error: "Affectations invalides" }, { status: 400 });
- const ids = [...new Set(userIds as string[])]; const db = adminService();
- const { data: site, error: siteError } = await db.from("monitored_sites").select("id").eq("id", siteId).maybeSingle();
- if (siteError || !site) return NextResponse.json({ error: "Site introuvable" }, { status: 404 });
- if (ids.length) {
-  const { data, error } = await db.from("admin_users").select("user_id").in("user_id", ids).eq("role", "admin").eq("active", true);
-  if (error || (data ?? []).length !== ids.length) return NextResponse.json({ error: "Sélectionnez uniquement des administrateurs actifs" }, { status: 400 });
- }
- // Replacing assignments is owner-only; restore old assignments if insertion fails.
- const { data: previous, error: previousError } = await db.from("site_assignments").select("user_id").eq("site_id", siteId);
- if (previousError) return NextResponse.json({ error: "Lecture impossible" }, { status: 500 });
- const { error: deleteError } = await db.from("site_assignments").delete().eq("site_id", siteId);
- if (deleteError) return NextResponse.json({ error: "Affectation impossible" }, { status: 500 });
- if (ids.length) {
-  const { error } = await db.from("site_assignments").insert(ids.map(user_id => ({ site_id: siteId, user_id })));
-  if (error) {
-   if ((previous ?? []).length) await db.from("site_assignments").upsert((previous ?? []).map(x => ({ site_id: siteId, user_id: x.user_id })));
-   return NextResponse.json({ error: "Affectation impossible, réessayez" }, { status: 500 });
-  }
- }
+ const { error } = await adminService().rpc("replace_site_assignments", {
+  p_owner_id: actor.user.id, p_site_id: siteId, p_user_ids: [...new Set(userIds as string[])],
+ });
+ if (error?.code === "SG001") return NextResponse.json({ error: "Accès refusé" }, { status: 403 });
+ if (error?.code === "SG004") return NextResponse.json({ error: "Sélectionnez uniquement des administrateurs actifs" }, { status: 400 });
+ if (error?.code === "SG005") return NextResponse.json({ error: "Site introuvable" }, { status: 404 });
+ if (error) return NextResponse.json({ error: "Affectation impossible, réessayez" }, { status: 500 });
  return NextResponse.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
 }

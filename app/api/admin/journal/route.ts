@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
   return reply({ sites: sites ?? [], entries: data ?? [] });
 }
 export async function POST(req: NextRequest) {
+  if (req.headers.get("origin") !== req.nextUrl.origin) return reply({ error: "Origine refusée." }, 403);
   const access = await getAccess();
   if (access?.role !== "owner") return reply({ error: "Accès réservé à l'Administrateur principal" }, 403);
   const body = await payload(req);
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   const details = typeof body?.details === "string" ? body.details.trim() : "";
   const status = body?.status ?? "todo";
   const category = body?.category ?? "improvement";
-  if (typeof siteId !== "string" || !uuid.test(siteId) || title.length < 3 || title.length > 160 || details.length > 5000 || !statuses.includes(String(status)) || !categories.includes(String(category))) return reply({ error: "Informations invalides" }, 400);
+  if (typeof siteId !== "string" || !uuid.test(siteId) || title.length < 3 || title.length > 160 || details.length > 5000 || typeof status !== "string" || !statuses.includes(status) || typeof category !== "string" || !categories.includes(category)) return reply({ error: "Informations invalides" }, 400);
   const db = adminService();
   const { data: site, error: siteError } = await db.from("monitored_sites").select("id").eq("id", siteId).maybeSingle();
   if (siteError || !site) return reply({ error: "Projet introuvable" }, 404);
@@ -45,6 +46,7 @@ export async function POST(req: NextRequest) {
   return reply({ ok: true }, 201);
 }
 export async function PATCH(req: NextRequest) {
+  if (req.headers.get("origin") !== req.nextUrl.origin) return reply({ error: "Origine refusée." }, 403);
   const access = await getAccess();
   if (access?.role !== "owner") return reply({ error: "Accès réservé à l'Administrateur principal" }, 403);
   const body = await payload(req);

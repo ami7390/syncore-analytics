@@ -29,11 +29,11 @@ export async function GET() {
  if (allowed) query = query.in("id", allowed);
  const { data: sites, error } = await query;
  if (error) return reply({ error: "Lecture des sites impossible. Migration 004 exécutée ?" }, 500);
+ if (actor.role !== "owner") return reply({ sites: (sites ?? []).map(site => ({ ...site, assigned_user_ids: [] })), administrators: [] });
  const ids = (sites ?? []).map(x => x.id);
  const { data: assignments, error: assignError } = ids.length ? await db.from("site_assignments").select("site_id,user_id").in("site_id", ids) : { data: [], error: null };
  if (assignError) return reply({ error: "Lecture des affectations impossible" }, 500);
  const result = (sites ?? []).map(s => ({ ...s, assigned_user_ids: (assignments ?? []).filter(a => a.site_id === s.id).map(a => a.user_id) }));
- if (actor.role !== "owner") return reply({ sites: result, administrators: [] });
  const { data: members, error: memberError } = await db.from("admin_users").select("user_id,role,active").eq("role", "admin").eq("active", true);
  if (memberError) return reply({ error: "Lecture des administrateurs impossible" }, 500);
  const administrators = await Promise.all((members ?? []).map(async m => {
